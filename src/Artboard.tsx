@@ -214,7 +214,7 @@ export default function Artboard() {
     const helpers = buildMotionHelpers(duration, fps, stageDims.width, stageDims.height)
     if (compiled.fn) {
       const runtimeErr = executeRenderFrame(compiled.fn, ctx, glyphItems, sampledPaths, progress, paramMap, helpers)
-      if (runtimeErr) {
+      if (useStudio.getState().runtimeError !== runtimeErr) {
         setRuntimeError(runtimeErr)
       }
     }

@@ -232,10 +232,13 @@ export function parsePathDToCommands(d: string, offsetX = 0, offsetY = 0, scale 
   const commands: GlyphCommand[] = []
   let i = 0
   let cmd = ''
+  let prevUpper = ''
   let cx = 0
   let cy = 0
   let sx = 0
   let sy = 0
+  let lastCpX = 0
+  let lastCpY = 0
 
   const num = () => parseFloat(tokens[i++] || '0') || 0
   const tx = (x: number) => (x + offsetX) * scale
@@ -249,6 +252,7 @@ export function parsePathDToCommands(d: string, offsetX = 0, offsetY = 0, scale 
       commands.push({ type: 'Z' })
       cx = sx
       cy = sy
+      prevUpper = 'Z'
       cmd = ''
       continue
     }
@@ -264,6 +268,7 @@ export function parsePathDToCommands(d: string, offsetX = 0, offsetY = 0, scale 
       sx = nx
       sy = ny
       commands.push({ type: 'M', x: tx(cx), y: ty(cy) })
+      prevUpper = 'M'
       cmd = rel ? 'l' : 'L'
     } else if (upper === 'L') {
       const nx = (rel ? cx : 0) + num()
@@ -271,14 +276,17 @@ export function parsePathDToCommands(d: string, offsetX = 0, offsetY = 0, scale 
       cx = nx
       cy = ny
       commands.push({ type: 'L', x: tx(cx), y: ty(cy) })
+      prevUpper = 'L'
     } else if (upper === 'H') {
       const nx = (rel ? cx : 0) + num()
       cx = nx
       commands.push({ type: 'L', x: tx(cx), y: ty(cy) })
+      prevUpper = 'H'
     } else if (upper === 'V') {
       const ny = (rel ? cy : 0) + num()
       cy = ny
       commands.push({ type: 'L', x: tx(cx), y: ty(cy) })
+      prevUpper = 'V'
     } else if (upper === 'C') {
       const x1 = (rel ? cx : 0) + num()
       const y1 = (rel ? cy : 0) + num()
@@ -286,17 +294,47 @@ export function parsePathDToCommands(d: string, offsetX = 0, offsetY = 0, scale 
       const y2 = (rel ? cy : 0) + num()
       const nx = (rel ? cx : 0) + num()
       const ny = (rel ? cy : 0) + num()
+      lastCpX = x2
+      lastCpY = y2
       cx = nx
       cy = ny
       commands.push({ type: 'C', x1: tx(x1), y1: ty(y1), x2: tx(x2), y2: ty(y2), x: tx(cx), y: ty(cy) })
+      prevUpper = 'C'
+    } else if (upper === 'S') {
+      const x1 = prevUpper === 'C' || prevUpper === 'S' ? 2 * cx - lastCpX : cx
+      const y1 = prevUpper === 'C' || prevUpper === 'S' ? 2 * cy - lastCpY : cy
+      const x2 = (rel ? cx : 0) + num()
+      const y2 = (rel ? cy : 0) + num()
+      const nx = (rel ? cx : 0) + num()
+      const ny = (rel ? cy : 0) + num()
+      lastCpX = x2
+      lastCpY = y2
+      cx = nx
+      cy = ny
+      commands.push({ type: 'C', x1: tx(x1), y1: ty(y1), x2: tx(x2), y2: ty(y2), x: tx(cx), y: ty(cy) })
+      prevUpper = 'S'
     } else if (upper === 'Q') {
       const x1 = (rel ? cx : 0) + num()
       const y1 = (rel ? cy : 0) + num()
       const nx = (rel ? cx : 0) + num()
       const ny = (rel ? cy : 0) + num()
+      lastCpX = x1
+      lastCpY = y1
       cx = nx
       cy = ny
       commands.push({ type: 'Q', x1: tx(x1), y1: ty(y1), x: tx(cx), y: ty(cy) })
+      prevUpper = 'Q'
+    } else if (upper === 'T') {
+      const x1 = prevUpper === 'Q' || prevUpper === 'T' ? 2 * cx - lastCpX : cx
+      const y1 = prevUpper === 'Q' || prevUpper === 'T' ? 2 * cy - lastCpY : cy
+      const nx = (rel ? cx : 0) + num()
+      const ny = (rel ? cy : 0) + num()
+      lastCpX = x1
+      lastCpY = y1
+      cx = nx
+      cy = ny
+      commands.push({ type: 'Q', x1: tx(x1), y1: ty(y1), x: tx(cx), y: ty(cy) })
+      prevUpper = 'T'
     } else {
       i++
     }

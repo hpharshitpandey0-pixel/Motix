@@ -229,6 +229,7 @@ function LeftPanel({ fonts }: { fonts: FontCatalogEntry[] }) {
     clearMotionPaths,
     presetId,
     setPreset,
+    pushHistory,
   } = useStudio()
 
   const [showSvgModal, setShowSvgModal] = useState(false)
@@ -366,6 +367,7 @@ function LeftPanel({ fonts }: { fonts: FontCatalogEntry[] }) {
               className="text-field"
               value={selectedLayer.text}
               disabled={selectedLayer.locked}
+              onFocus={pushHistory}
               onChange={(e) => updateTextLayer(selectedLayer.id, { text: e.target.value })}
               aria-label="Typography text"
               rows={2}
@@ -378,6 +380,7 @@ function LeftPanel({ fonts }: { fonts: FontCatalogEntry[] }) {
               <input
                 value={selectedLayer.morphTarget}
                 disabled={selectedLayer.locked}
+                onFocus={pushHistory}
                 onChange={(e) => updateTextLayer(selectedLayer.id, { morphTarget: e.target.value })}
                 placeholder="Target word"
               />
@@ -637,24 +640,29 @@ function RightPanel() {
       </label>
 
       {brain === 'local-ollama' && (
-        <div className="local-model-box">
-          <label className="mini-field">
-            <span>Localhost URL (Ollama / LM Studio)</span>
-            <input
-              value={localEndpoint}
-              onChange={(e) => setLocalEndpoint(e.target.value)}
-              placeholder="http://localhost:11434"
-            />
-          </label>
-          <label className="mini-field">
-            <span>Model tag</span>
-            <input
-              value={localModel}
-              onChange={(e) => setLocalModel(e.target.value)}
-              placeholder="gemma3:4b"
-            />
-          </label>
-        </div>
+        <>
+          <div className="local-model-box">
+            <label className="mini-field">
+              <span>Localhost URL (Ollama / LM Studio)</span>
+              <input
+                value={localEndpoint}
+                onChange={(e) => setLocalEndpoint(e.target.value)}
+                placeholder="http://localhost:11434"
+              />
+            </label>
+            <label className="mini-field">
+              <span>Model tag</span>
+              <input
+                value={localModel}
+                onChange={(e) => setLocalModel(e.target.value)}
+                placeholder="gemma3:4b"
+              />
+            </label>
+          </div>
+          {!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/i.test(localEndpoint.trim()) && (
+            <div className="sandbox-error">Local model endpoint must use http://localhost or http://127.0.0.1.</div>
+          )}
+        </>
       )}
 
       <div className="prompt-wrap">

@@ -19,6 +19,19 @@ import type {
 } from './types'
 import opentype from 'opentype.js'
 
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+}
+
+function escapeInlineScript(code: string): string {
+  return code.replace(/<\/script/gi, '<\\/script')
+}
+
 export type ExportSnapshotInput = {
   projectName: string
   width: number
@@ -360,7 +373,7 @@ export async function exportAnimatedSvg(input: ExportSnapshotInput): Promise<str
     cssRules.push(`.motix-g-${idx} { animation: motix_g_${idx} ${input.duration}s linear infinite; }`)
 
     const d = commandsToSvgPathD(g.commands)
-    return `  <g class="motix-g-${idx}"><path d="${d}" fill="${g.fill}" /></g>`
+    return `  <g class="motix-g-${idx}"><path d="${escapeXml(d)}" fill="${escapeXml(g.fill)}" /></g>`
   })
 
   const bgRect = input.transparentBg
@@ -463,15 +476,15 @@ export function MotixAnimation() {
 
   return `<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8" /><title>${input.projectName} — Motix Export</title></head>
+<head><meta charset="utf-8" /><title>${escapeXml(input.projectName)} — Motix Export</title></head>
 <body style="margin:0;background:${input.transparentBg ? 'transparent' : '#111419'};display:grid;place-items:center;min-height:100vh;">
 <canvas id="motix" width="${input.width}" height="${input.height}" style="max-width:100%;height:auto;"></canvas>
 <script>
-const GLYPHS = ${serializedGlyphs};
-const PARAMS = ${serializedParams};
+const GLYPHS = ${escapeInlineScript(serializedGlyphs)};
+const PARAMS = ${escapeInlineScript(serializedParams)};
 const PATHS = [];
 ${runtimeHelpersCode}
-${input.code}
+${escapeInlineScript(input.code)}
 const canvas = document.getElementById('motix');
 const ctx = canvas.getContext('2d');
 const start = performance.now();
@@ -499,9 +512,18 @@ export async function exportWebMVideo(
   const ctx = canvas.getContext('2d')!
   const helpers = buildMotionHelpers(input.duration, input.fps, input.width, input.height)
 
+  if (typeof MediaRecorder === 'undefined') {
+    throw new Error('MediaRecorder is unavailable in this browser.')
+  }
+
   const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
     ? 'video/webm;codecs=vp9'
-    : 'video/webm'
+    : MediaRecorder.isTypeSupported('video/webm')
+      ? 'video/webm'
+      : ''
+  if (!mimeType) {
+    throw new Error('WebM recording is not supported in this browser.')
+  }
 
   const stream = canvas.captureStream(input.fps)
   const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 })
@@ -513,8 +535,9 @@ export async function exportWebMVideo(
   const totalFrames = Math.max(2, Math.round(input.duration * input.fps))
   const frameDelayMs = 1000 / input.fps
 
-  const done = new Promise<Blob>((resolve) => {
+  const done = new Promise<Blob>((resolve, reject) => {
     recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }))
+    recorder.onerror = () => reject(new Error('WebM recording failed during capture.'))
   })
 
   recorder.start()
@@ -569,16 +592,18 @@ export async function exportMp4Video(
         fastStart: 'in-memory',
       })
 
+      let encoderError: Error | null = null
       const encoder = new VideoEncoder({
         output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
         error: (e) => {
-          throw e
+          encoderError = e instanceof Error ? e : new Error(String(e))
         },
       })
       encoder.configure(config)
 
       const frameDurationUs = Math.round(1_000_000 / input.fps)
       for (let frame = 0; frame <= totalFrames; frame++) {
+        if (encoderError) throw encoderError
         const t = frame / totalFrames
         ctx.fillStyle = '#111419'
         ctx.fillRect(0, 0, width, height)
@@ -594,6 +619,7 @@ export async function exportMp4Video(
       }
 
       await encoder.flush()
+      if (encoderError) throw encoderError
       encoder.close()
       muxer.finalize()
       return new Blob([target.buffer], { type: 'video/mp4' })
@@ -607,8 +633,9 @@ export async function exportMp4Video(
     recorder.ondataavailable = (ev) => {
       if (ev.data.size > 0) chunks.push(ev.data)
     }
-    const done = new Promise<Blob>((resolve) => {
+    const done = new Promise<Blob>((resolve, reject) => {
       recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/mp4' }))
+      recorder.onerror = () => reject(new Error('MP4 recording failed during capture.'))
     })
     recorder.start()
     const frameDelayMs = 1000 / input.fps

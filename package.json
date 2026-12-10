@@ -1,11 +1,12 @@
 {
-  "name": "kinetix-motion-studio",
+  "name": "motix-motion-studio",
   "private": true,
   "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
     "build": "tsc -b && vite build",
+    "lint": "tsc --noEmit",
     "start": "tsx server.ts",
     "preview": "vite preview"
   },

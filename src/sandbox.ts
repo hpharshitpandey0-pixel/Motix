@@ -14,6 +14,10 @@ const FORBIDDEN_TOKENS = [
   'document',
   'globalThis',
   'self',
+  'top',
+  'parent',
+  'frames',
+  'opener',
   'fetch',
   'XMLHttpRequest',
   'WebSocket',
@@ -26,8 +30,11 @@ const FORBIDDEN_TOKENS = [
   'Function',
   'AsyncFunction',
   'GeneratorFunction',
+  'Reflect',
+  'Proxy',
   'require',
   'process',
+  'Buffer',
   'localStorage',
   'sessionStorage',
   'indexedDB',
@@ -38,6 +45,12 @@ const FORBIDDEN_TOKENS = [
   'confirm',
   'prompt',
   'postMessage',
+  'setTimeout',
+  'setInterval',
+  'requestAnimationFrame',
+  'WebAssembly',
+  'SharedArrayBuffer',
+  'Atomics',
   '__proto__',
   'constructor',
   'prototype',
@@ -50,6 +63,10 @@ export function validateMotionCode(code: string): string | null {
   if (code.length > 16000) {
     return 'Animation code exceeds the 16KB safety limit.'
   }
+  if (/\\u[0-9a-fA-F]{4}|\\u\{[0-9a-fA-F]+\}|\\x[0-9a-fA-F]{2}/.test(code)) {
+    return 'Unicode/hex escape sequences are blocked in sandboxed code.'
+  }
+
   // Strip string literals & comments before scanning for forbidden identifiers
   const stripped = code
     .replace(/\/\/.*$/gm, '')
@@ -67,6 +84,11 @@ export function validateMotionCode(code: string): string | null {
     return 'Dynamic or module imports are not allowed inside renderFrame.'
   }
 
+  // Disallow brace-less loops so every loop is guaranteed to be instrumented with __guard()
+  if (/\b(for|while)\s*\([^)]*\)\s*[^{]/.test(stripped) || /\bdo\s+[^{]/.test(stripped)) {
+    return 'All for/while/do loops must use curly braces { ... } inside the sandbox.'
+  }
+
   if (!/function\s+renderFrame\b/.test(code) && !/const\s+renderFrame\s*=/.test(code)) {
     return 'Code must define function renderFrame(ctx, glyphs, paths, t, params, helpers).'
   }
@@ -75,13 +97,24 @@ export function validateMotionCode(code: string): string | null {
 }
 
 function instrumentLoops(code: string): string {
-  // Inject a per-frame iteration & time-budget guard inside loops to prevent browser hangs.
   let guarded = code.replace(
     /\b(for|while)\s*\(([^)]*)\)\s*\{/g,
     (_match, kw, cond) => `${kw} (${cond}) { __guard();`,
   )
   guarded = guarded.replace(/\bdo\s*\{/g, 'do { __guard();')
   return guarded
+}
+
+function wrapCanvasContext(ctx: CanvasRenderingContext2D): CanvasRenderingContext2D {
+  return new Proxy(ctx, {
+    get(target, prop) {
+      if (prop === 'canvas') {
+        return undefined
+      }
+      const val = Reflect.get(target, prop, target)
+      return typeof val === 'function' ? val.bind(target) : val
+    },
+  })
 }
 
 export function compileRenderFrame(code: string): { fn: CompiledMotionFn | null; error: string | null } {
@@ -106,9 +139,16 @@ export function compileRenderFrame(code: string): { fn: CompiledMotionFn | null;
       'document',
       'globalThis',
       'self',
+      'top',
+      'parent',
+      'frames',
       'fetch',
       'eval',
       'Function',
+      'Reflect',
+      'Proxy',
+      'setTimeout',
+      'setInterval',
       `"use strict";
       ${guardedBody}
       if (typeof renderFrame !== 'function') {
@@ -146,12 +186,19 @@ export function compileRenderFrame(code: string): { fn: CompiledMotionFn | null;
       undefined,
       undefined,
       undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
     ) as CompiledMotionFn
 
     const wrapped: CompiledMotionFn = (ctx, glyphs, paths, t, params, helpers) => {
       ops = 0
       startMs = performance.now()
-      return compiled(ctx, glyphs, paths, t, params, helpers)
+      return compiled(wrapCanvasContext(ctx), glyphs, paths, t, params, helpers)
     }
 
     return { fn: wrapped, error: null }

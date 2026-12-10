@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 320" width="880" height="320" role="img" aria-label="Motix Motion Studio workflow overview">
+  <rect width="880" height="320" rx="12" fill="#0f1115" stroke="#252830" />
+  <rect x="1" y="1" width="878" height="38" rx="11" fill="#13161b" />
+  <circle cx="22" cy="20" r="5" fill="#3a3f4a" />
+  <circle cx="38" cy="20" r="5" fill="#3a3f4a" />
+  <circle cx="54" cy="20" r="5" fill="#a5f05b" />
+  <text x="74" y="24" fill="#b8bec7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">motix — generative kinetic typography studio (0.0.0.0:3000)</text>
+
+  <!-- Left panel card -->
+  <rect x="20" y="56" width="210" height="244" rx="8" fill="#13161b" stroke="#252830" />
+  <text x="34" y="78" fill="#727985" font-family="ui-monospace, monospace" font-size="10">COMPOSITION</text>
+  <rect x="34" y="92" width="182" height="34" rx="5" fill="#20232a" stroke="#2f343f" />
+  <text x="46" y="113" fill="#e9ebe5" font-family="system-ui, sans-serif" font-size="12" font-weight="600">T  Hero Headline</text>
+  <rect x="34" y="134" width="182" height="34" rx="5" fill="#181b21" stroke="#252830" />
+  <text x="46" y="155" fill="#9ea5af" font-family="system-ui, sans-serif" font-size="12">SVG  Vector Mark</text>
+  <rect x="34" y="176" width="182" height="34" rx="5" fill="#1a1e19" stroke="#353d30" />
+  <text x="46" y="197" fill="#a5f05b" font-family="system-ui, sans-serif" font-size="12">~  Bezier Path (5 anchors)</text>
+  <text x="34" y="236" fill="#727985" font-family="ui-monospace, monospace" font-size="10">GOOGLE FONTS TTF</text>
+  <text x="34" y="256" fill="#c5c8cd" font-family="system-ui, sans-serif" font-size="12">Manrope · Outfit · Syne</text>
+  <text x="34" y="276" fill="#787f88" font-family="ui-monospace, monospace" font-size="10">opentype.js contour cache</text>
+
+  <!-- Center stage -->
+  <rect x="246" y="56" width="388" height="244" rx="8" fill="#111419" stroke="#252830" />
+  <rect x="276" y="84" width="328" height="162" rx="4" fill="none" stroke="#2f3540" stroke-dasharray="5 5" />
+  <path d="M292 204 C360 112, 500 232, 586 124" fill="none" stroke="#a5f05b" stroke-width="2.2" />
+  <circle cx="292" cy="204" r="4" fill="#a5f05b" />
+  <circle cx="438" cy="170" r="4" fill="#a5f05b" />
+  <circle cx="586" cy="124" r="4" fill="#a5f05b" />
+  <text x="332" y="176" fill="#f1f2ed" font-family="system-ui, sans-serif" font-size="36" font-weight="800" letter-spacing="2">
+    MOTIX
+    <animate attributeName="opacity" values="0.75;1;0.75" dur="2.6s" repeatCount="indefinite" />
+  </text>
+  <rect x="246" y="264" width="388" height="36" rx="0" fill="#14171c" />
+  <line x1="266" y1="282" x2="614" y2="282" stroke="#393d43" stroke-width="2" />
+  <circle cx="410" cy="282" r="5" fill="#a5f05b">
+    <animate attributeName="cx" values="270;606;270" dur="4s" repeatCount="indefinite" />
+  </circle>
+
+  <!-- Right AI panel -->
+  <rect x="650" y="56" width="210" height="244" rx="8" fill="#13161b" stroke="#252830" />
+  <text x="664" y="78" fill="#727985" font-family="ui-monospace, monospace" font-size="10">MOTION AGENT</text>
+  <rect x="664" y="90" width="182" height="58" rx="5" fill="#101217" stroke="#2b3038" />
+  <text x="674" y="110" fill="#c5c8cd" font-family="system-ui, sans-serif" font-size="11">Drop each letter with</text>
+  <text x="674" y="126" fill="#c5c8cd" font-family="system-ui, sans-serif" font-size="11">20% squash &amp; morph</text>
+  <rect x="664" y="160" width="182" height="30" rx="5" fill="#a5f05b" />
+  <text x="706" y="179" fill="#14180f" font-family="system-ui, sans-serif" font-size="11" font-weight="700">Generate motion</text>
+  <text x="664" y="214" fill="#727985" font-family="ui-monospace, monospace" font-size="10">SANDBOXED PARAMS</text>
+  <line x1="664" y1="230" x2="846" y2="230" stroke="#34383f" stroke-width="3" />
+  <line x1="664" y1="230" x2="778" y2="230" stroke="#a5f05b" stroke-width="3" />
+  <line x1="664" y1="254" x2="846" y2="254" stroke="#34383f" stroke-width="3" />
+  <line x1="664" y1="254" x2="742" y2="254" stroke="#a5f05b" stroke-width="3" />
+  <text x="664" y="284" fill="#a5f05b" font-family="ui-monospace, monospace" font-size="10">React · Lottie · SVG · MP4</text>
+</svg>

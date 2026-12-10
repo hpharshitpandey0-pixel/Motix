@@ -70,9 +70,22 @@ function extractJsonObject(raw: string) {
   }
 }
 
+const ALLOWED_SERVER_BRAINS = new Set(['gemini', 'antigravity', 'claude', 'codex', 'freebuff', 'opencode'])
+
 async function startServer() {
   const app = express()
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('Referrer-Policy', 'same-origin')
+    next()
+  })
   app.use(express.json({ limit: '1mb' }))
+  app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (err instanceof SyntaxError) {
+      return res.status(400).json({ error: 'Invalid JSON request body.' })
+    }
+    return next(err)
+  })
 
   app.get('/api/fonts/catalog', (_req, res) => {
     res.json({ fonts: FONT_CATALOG })
@@ -98,6 +111,7 @@ async function startServer() {
       const cssUrl = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(rawFamily)}:wght@${weight}`
       // Legacy user-agent causes Google Fonts CSS endpoint to emit TTF URLs compatible with opentype.js
       const cssResp = await fetch(cssUrl, {
+        signal: AbortSignal.timeout(8000),
         headers: {
           'User-Agent': 'Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1; Trident/4.0)',
         },
@@ -116,7 +130,7 @@ async function startServer() {
       if (parsed.protocol !== 'https:' || parsed.hostname !== 'fonts.gstatic.com') {
         return res.status(400).json({ error: 'Disallowed font host.' })
       }
-      const binResp = await fetch(parsed.toString())
+      const binResp = await fetch(parsed.toString(), { signal: AbortSignal.timeout(8000) })
       if (!binResp.ok) {
         return res.status(502).json({ error: 'Failed to download font binary.' })
       }
@@ -149,6 +163,9 @@ async function startServer() {
     const { prompt, brain, currentText, hasPath, layerCount, duration } = req.body ?? {}
     if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 1200) {
       return res.status(400).json({ error: 'Prompt must be a non-empty string under 1200 characters.' })
+    }
+    if (typeof brain !== 'string' || !ALLOWED_SERVER_BRAINS.has(brain)) {
+      return res.status(400).json({ error: `Unsupported server brain "${String(brain)}".` })
     }
     const userContext = `Prompt: ${prompt.trim()}
 Context:
@@ -200,7 +217,10 @@ Context:
             },
           },
         })
-        const parsed = extractJsonObject(response.text ?? '')
+        const parsed = extractJsonObject(response.text ?? '') as { code?: unknown }
+        if (typeof parsed?.code !== 'string' || parsed.code.length > 16000) {
+          return res.status(502).json({ error: 'Model returned invalid or oversized animation code.' })
+        }
         return res.json({ result: parsed, provider: brain })
       }
 
@@ -211,6 +231,7 @@ Context:
         }
         const resp = await fetch('https://api.anthropic.com/v1/messages', {
           method: 'POST',
+          signal: AbortSignal.timeout(15000),
           headers: {
             'Content-Type': 'application/json',
             'x-api-key': apiKey,
@@ -228,7 +249,10 @@ Context:
           return res.status(resp.status).json({ error: `Claude API error: ${text.slice(0, 200)}` })
         }
         const data = await resp.json() as { content?: { text?: string }[] }
-        const parsed = extractJsonObject(data.content?.[0]?.text ?? '')
+        const parsed = extractJsonObject(data.content?.[0]?.text ?? '') as { code?: unknown }
+        if (typeof parsed?.code !== 'string' || parsed.code.length > 16000) {
+          return res.status(502).json({ error: 'Model returned invalid or oversized animation code.' })
+        }
         return res.json({ result: parsed, provider: 'claude' })
       }
 
@@ -239,6 +263,7 @@ Context:
         }
         const resp = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
+          signal: AbortSignal.timeout(15000),
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${apiKey}`,
@@ -257,7 +282,10 @@ Context:
           return res.status(resp.status).json({ error: `Codex/OpenAI API error: ${text.slice(0, 200)}` })
         }
         const data = await resp.json() as { choices?: { message?: { content?: string } }[] }
-        const parsed = extractJsonObject(data.choices?.[0]?.message?.content ?? '')
+        const parsed = extractJsonObject(data.choices?.[0]?.message?.content ?? '') as { code?: unknown }
+        if (typeof parsed?.code !== 'string' || parsed.code.length > 16000) {
+          return res.status(502).json({ error: 'Model returned invalid or oversized animation code.' })
+        }
         return res.json({ result: parsed, provider: 'codex' })
       }
 
@@ -268,6 +296,7 @@ Context:
         }
         const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
+          signal: AbortSignal.timeout(15000),
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${apiKey}`,
@@ -285,7 +314,10 @@ Context:
           return res.status(resp.status).json({ error: `OpenRouter API error: ${text.slice(0, 200)}` })
         }
         const data = await resp.json() as { choices?: { message?: { content?: string } }[] }
-        const parsed = extractJsonObject(data.choices?.[0]?.message?.content ?? '')
+        const parsed = extractJsonObject(data.choices?.[0]?.message?.content ?? '') as { code?: unknown }
+        if (typeof parsed?.code !== 'string' || parsed.code.length > 16000) {
+          return res.status(502).json({ error: 'Model returned invalid or oversized animation code.' })
+        }
         return res.json({ result: parsed, provider: brain })
       }
 
@@ -304,13 +336,13 @@ Context:
   } else {
     const distDir = path.resolve(__dirname, 'dist')
     app.use(express.static(distDir))
-    app.get('*', (_req, res) => {
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api/')) return next()
       const indexHtml = path.join(distDir, 'index.html')
       if (fs.existsSync(indexHtml)) {
-        res.sendFile(indexHtml)
-      } else {
-        res.status(404).send('Build output not found. Run npm run build first.')
+        return res.sendFile(indexHtml)
       }
+      return res.status(404).send('Build output not found. Run npm run build first.')
     })
   }
 
