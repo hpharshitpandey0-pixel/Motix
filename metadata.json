@@ -1,0 +1,8 @@
+{
+  "name": "Motix — Generative Kinetic Typography Studio",
+  "description": "A generative kinetic typography and motion studio combining multi-layer OpenType vector outlines, editable Bezier motion paths, multi-brain AI code synthesis, and multi-format exports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
